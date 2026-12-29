@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentfirewall}
+      POSTGRES_USER: ${POSTGRES_USER:-agentfirewall}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agentfirewall} -d ${POSTGRES_DB:-agentfirewall}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  proxy:
+    build:
+      context: .
+      dockerfile: infra/docker/proxy.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-agentfirewall}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-agentfirewall}
+      PORT: "8080"
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-afw_admin_local_dev_token_change_me}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SEED_SQL_PATH: /app/seed.sql
+      APPROVAL_TTL_SECONDS: ${APPROVAL_TTL_SECONDS:-900}
+      UPSTREAM_MCP_URL: ${UPSTREAM_MCP_URL:-}
+      RUST_LOG: ${RUST_LOG:-agentfirewall_proxy=info,tower_http=info}
+    ports:
+      - "${PROXY_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        VITE_DEMO_ADMIN_TOKEN: ${VITE_DEMO_ADMIN_TOKEN:-afw_admin_local_dev_token_change_me}
+    restart: unless-stopped
+    depends_on:
+      proxy:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:80"
+
+volumes:
+  pg_data:
