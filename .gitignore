@@ -1,0 +1,24 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+
+# Rust
+target/
+apps/proxy-rust/target/
+
+# Node / Web
+node_modules/
+apps/web/node_modules/
+apps/web/dist/
+dist/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
